@@ -1,34 +1,27 @@
+using System.Collections.Generic;
 using UnityEngine;
 
-public class GenerateFloor : GameManager
+public class GenerateFloor : MonoBehaviour
 {
-    
+    public int max_floor_size = 10;
+    public GameObject floor_object;
 
-    // Start is called once before the first execution of Update after the MonoBehaviour is created
-    void Start()
+    private void Start()
     {
+        Spiral spiral = new Spiral();
+        string[] floorMap = spiral.Draw(max_floor_size);
+        List<Spiral.FloorNumber> floorNumbers = spiral.GetFloorNumbers();
 
-        string[] floor_map = new Spiral().Draw(max_floor_size);
-        
-        int floor_position_x = -1 * max_floor_size;
-        int floor_position_z = -1 * max_floor_size;
-        
-        
-        foreach (string row in floor_map)
+        foreach (Spiral.FloorNumber floor in floorNumbers)
         {
-            foreach (char c in row)
-            {
-                if (c == '#')
-                {
-                    Vector3 floor_position = new Vector3(floor_position_x * 1.0f, 0.0f, floor_position_z * 1.0f);
-                    Quaternion floor_rotation = Quaternion.identity;
-                    Instantiate(floor_object, floor_position, floor_rotation);
-                }
-                floor_position_x++;
-            }
-            floor_position_z++;
-            floor_position_x = -1 * max_floor_size;
+            Vector3 position = new Vector3(floor.x, 0f, floor.z);
+            Instantiate(floor_object, position, Quaternion.identity);
         }
-        Debug.Log("Floor generated");
+
+        MovePlayer mover = FindFirstObjectByType<MovePlayer>();
+        if (mover != null)
+            mover.SetFloorNumbers(floorNumbers);
+
+        Debug.Log($"Floor generated ({floorMap.Length} rows, {floorNumbers.Count} spaces)");
     }
 }
