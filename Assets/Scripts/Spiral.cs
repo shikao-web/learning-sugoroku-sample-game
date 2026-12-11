@@ -1,104 +1,78 @@
 using System;
 using System.Collections.Generic;
-using UnityEngine;
 
-public class Spiral
+/// <summary>Spiral board coordinates and their movement order.</summary>
+public sealed class Spiral
 {
-    public string[] Draw(int max_length)
+    public struct FloorNumber
     {
-        // 方眼紙のサイズ
-        int size = max_length * 2 + 1;
+        public int x;
+        public int z;
+        public int floor_num;
+    }
 
-        // 白で初期化
+    private readonly List<FloorNumber> floorNumbers = new List<FloorNumber>();
+
+    public string[] Draw(int maxLength)
+    {
+        floorNumbers.Clear();
+        int size = maxLength * 2 + 1;
         char[,] grid = new char[size, size];
 
-        for (int y = 0; y < size; y++)
+        for (int row = 0; row < size; row++)
         {
-            for (int x = 0; x < size; x++)
-            {
-                grid[y, x] = '.';
-            }
+            for (int column = 0; column < size; column++)
+                grid[row, column] = '.';
         }
 
-        // 原点
-        int xPos = 0;
-        int yPos = 0;
-
-        // 右、下、左、上
-        int[,] directions =
-        {
-            { 1,  0 },
-            { 0, -1 },
-            {-1,  0 },
-            { 0,  1 }
-        };
-
+        int x = 0;
+        int z = 0;
+        int[,] directions = { { 1, 0 }, { 0, -1 }, { -1, 0 }, { 0, 1 } };
         int direction = 0;
-        int length = 1;
+        int distance = 1;
+        int floorNumber = 0;
 
         while (true)
         {
-            // 同じ移動距離で2方向進む
-            for (int i = 0; i < 2; i++)
+            for (int turn = 0; turn < 2; turn++)
             {
                 int dx = directions[direction, 0];
-                int dy = directions[direction, 1];
+                int dz = directions[direction, 1];
 
-                for (int j = 0; j < length; j++)
+                for (int step = 0; step < distance; step++)
                 {
-                    xPos += dx;
-                    yPos += dy;
-
-                    // 上限を超えたら終了
-                    if (Math.Abs(xPos) > max_length ||
-                        Math.Abs(yPos) > max_length)
-                    {
+                    x += dx;
+                    z += dz;
+                    if (Math.Abs(x) > maxLength || Math.Abs(z) > maxLength)
                         return ToStringArray(grid);
-                    }
 
-                    // 座標を配列の添字に変換
-                    int row = max_length - yPos;
-                    int col = max_length + xPos;
-
-                    grid[row, col] = '#';
+                    grid[maxLength - z, maxLength + x] = '#';
+                    floorNumber++;
+                    floorNumbers.Add(new FloorNumber { x = x, z = z, floor_num = floorNumber });
                 }
 
-                // 方向転換
                 direction = (direction + 1) % 4;
-                // 移動距離を増加
-                length++;
+                distance++;
             }
-
         }
     }
 
-    private string[] ToStringArray(char[,] grid)
+    public List<FloorNumber> GetFloorNumbers()
+    {
+        return new List<FloorNumber>(floorNumbers);
+    }
+
+    private static string[] ToStringArray(char[,] grid)
     {
         int size = grid.GetLength(0);
         string[] result = new string[size];
-
-        for (int y = 0; y < size; y++)
+        for (int row = 0; row < size; row++)
         {
-            char[] row = new char[size];
-
-            for (int x = 0; x < size; x++)
-            {
-                row[x] = grid[y, x];
-            }
-
-            result[y] = new string(row);
+            char[] characters = new char[size];
+            for (int column = 0; column < size; column++)
+                characters[column] = grid[row, column];
+            result[row] = new string(characters);
         }
-
         return result;
     }
-
-    // public static void Main()
-    // {
-    //     string[] result = Draw(3);
-
-    //     foreach (string row in result)
-    //     {
-    //         Console.WriteLine($"\"{row}\",");
-    //     }
-    // }
 }
