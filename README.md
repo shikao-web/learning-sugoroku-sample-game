@@ -12,7 +12,7 @@ git clone https://github.com/shikao-web/learning-sugoroku-sample-analyze
 
 補足：[https://github.com/shikao-web/learning-sugoroku-sample-analyze](https://github.com/shikao-web/learning-sugoroku-sample-analyze)は解析ソフトです。詳しい環境構築手順は当該リポジトリのREADME.mdをご覧ください。
 
-3. Unity Hubを開き、「追加」→「ディスクから加える」より`@/learning-sugoroku-sample/learning-sugoroku-game/`を選択します。
+3. Unity Hubを開き、「追加」→「ディスクから加える」より`@/learning-sugoroku-sample/learning-sugoroku-sample-game/`を選択します。
 
 4. 3で読み込んだプロジェクトをUnity Editer 6000.3.24で開き、画面の指示に従って設定を行います。
 
