@@ -18,7 +18,7 @@ git clone https://github.com/shikao-web/learning-sugoroku-sample-analyze
 
 5. Unity Editer上のProject欄で、`Assets/Scenes/GameScene`を開きます。
 
-6. 上部メニューから「Window」→「TextMeshPro」→「Import TMP Essential Resources」を選択し、開いたウィンドウで「Import TMP Essentials」をクリックして必須リソースをインポートします。
+6. 上部メニューから「Window」→「TextMeshPro」→「Import TMP Essential Resources」を選択し、開いたウィンドウで「Import」をクリックして必須リソースをインポートします。
 
 7. 「Play」ボタンを押して動作確認を行います。
 
