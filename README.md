@@ -1,5 +1,17 @@
 # learning-sugoroku-sample-game
 
+## 学習すごろくの起動
+
+1. 分析リポジトリの README に従い、API を起動します。
+2. Unity 6000.3.24f1 で `Assets/Scenes/GameScene.unity` を開き、Play を押します。
+3. 新しい名前を入力するか、一覧から名前を選びます。サイコロを振って出題に答えます。
+
+API の初期値は `http://127.0.0.1:8000/api/v1` です。別のマシンでサーバーを動かす場合は、GameScene の GameManager の `Api Url` を設定してください。名前が同じ場合は、保存された同じプレイヤーを使用します。
+
+盤面は `Assets/Scripts/GenerateFloor.cs`、周回は `MovePlayer.cs`、進行と画面は `GameManager.cs` が担当します。サンプル問題、ヒント、配点は `QuizBank.cs` にまとめています。正解済みのマスに再訪した場合は出題・加点を省略し、サイコロを振った回数には含めます。
+
+プロジェクトを移すときは `Assets`（.meta を含む）、`Packages`、`ProjectSettings` をまとめて移してください。
+
 ## 1. 環境構築（Windows）
 ※ 前提として、UnityHub最新バージョン、Unity Editer 6000.3.24、Gitがインストールされているものとします。
 1. 適当なディレクトリまたは指定のディレクトリ配下に、新たに`learning-sugoroku-sample/`ディレクトリを作成します。以下の説明では、選んだディレクトリを`@`と表現することとします。
