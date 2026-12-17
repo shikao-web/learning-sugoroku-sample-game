@@ -32,7 +32,7 @@ git clone https://github.com/shikao-web/learning-sugoroku-sample-analyze
 - タイトル画面の追加
 - クイズシステムの実装
 - ログ送信スクリプトの開発
-- 演出
+- 演出  
 ...etc)
 
 
