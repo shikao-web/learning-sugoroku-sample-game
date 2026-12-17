@@ -10,7 +10,7 @@ git clone https://github.com/shikao-web/learning-sugoroku-sample-game
 git clone https://github.com/shikao-web/learning-sugoroku-sample-analyze
 ```
 
-補足：[https://github.com/shikao-web/learning-sugoroku-sample-analyze](https://github.com/shikao-web/learning-sugoroku-sample-analyze)は解析ソフトです。詳しい環境構築手順は当該リポジトリのREADME.mdをご覧ください。
+補足1：[https://github.com/shikao-web/learning-sugoroku-sample-analyze](https://github.com/shikao-web/learning-sugoroku-sample-analyze)は解析ソフトです。詳しい環境構築手順は当該リポジトリのREADME.mdをご覧ください。
 
 3. Unity Hubを開き、「追加」→「ディスクから加える」より`@/learning-sugoroku-sample/learning-sugoroku-sample-game/`を選択します。
 
@@ -20,7 +20,17 @@ git clone https://github.com/shikao-web/learning-sugoroku-sample-analyze
 
 6. 上部メニューから「Window」→「TextMeshPro」→「Import TMP Essential Resources」を選択し、開いたウィンドウで「Import」をクリックして必須リソースをインポートします。
 
-7. 「Play」ボタンを押して動作確認を行います。
+7. `Assets/Scripts/_env_example.cs`を同ディレクトリにコピーし、`_env.cs`に変更します。その後、内容を以下のように変更します。補足1の解析ソフトを利用する場合は、ここでURLを設定します。
+```cs
+public class _env
+{
+    // `LogSenderクラスで利用するAPIのURLを指定するための定数`
+    public const string LOG_API_BASE_URL = "";  // 形式：https://example.com/api/v1
+}
+```
+
+
+8. 「Play」ボタンを押して動作確認を行います。
 
 
 ## 2. 今後のやること
@@ -31,7 +41,6 @@ git clone https://github.com/shikao-web/learning-sugoroku-sample-analyze
 
 - タイトル画面の追加
 - クイズシステムの実装
-- ログ送信スクリプトの開発
 - 演出
 ...etc)
 
