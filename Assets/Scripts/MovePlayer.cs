@@ -14,17 +14,25 @@ public class MovePlayer : MonoBehaviour
         floorsByNumber.Clear();
         foreach (Spiral.FloorNumber floor in floors)
             floorsByNumber[floor.floor_num] = floor;
+        ResetPosition();
     }
 
-    public void MovePlayerMethod(int steps)
+    public void ResetPosition()
+    {
+        currentFloorNumber = 1;
+        MovePlayerMethod(0);
+    }
+
+    public int MovePlayerMethod(int steps)
     {
         if (player_object == null || floorsByNumber.Count == 0)
-            return;
+            return 0;
 
-        currentFloorNumber = Mathf.Clamp(currentFloorNumber + steps, 0, floorsByNumber.Count);
+        currentFloorNumber = (currentFloorNumber - 1 + steps) % floorsByNumber.Count + 1;
         if (!floorsByNumber.TryGetValue(currentFloorNumber, out Spiral.FloorNumber floor))
-            return;
+            return 0;
 
         player_object.transform.position = new Vector3(floor.x, 0.5f, floor.z);
+        return currentFloorNumber;
     }
 }
