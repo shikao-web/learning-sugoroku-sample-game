@@ -5,7 +5,7 @@ using UnityEngine.Networking;
 
 public class GameManager : MonoBehaviour
 {
-    [SerializeField] string apiUrl = "http://127.0.0.1:8000/api/v1";
+    const string ApiUrlVariable = "SUGOROKU_API_URL";
     const int TurnLimit = 10;
     readonly int[] mistakes = new int[10];
     readonly bool[] solved = new bool[10];
@@ -40,9 +40,18 @@ public class GameManager : MonoBehaviour
 
     IEnumerator Send(string path, string json, Action<string> success)
     {
+        string configuredUrl = Environment.GetEnvironmentVariable(ApiUrlVariable);
+        if (!Uri.TryCreate(configuredUrl?.Trim(), UriKind.Absolute, out Uri apiUrl) ||
+            (apiUrl.Scheme != Uri.UriSchemeHttp && apiUrl.Scheme != Uri.UriSchemeHttps) ||
+            apiUrl.Query.Length > 0 || apiUrl.Fragment.Length > 0 || apiUrl.UserInfo.Length > 0)
+        {
+            status = $"{ApiUrlVariable} にAPIのベースURLを設定してください。";
+            yield break;
+        }
+
         busy = true;
         status = "";
-        string url = apiUrl.TrimEnd('/') + path;
+        string url = apiUrl.AbsoluteUri.TrimEnd('/') + path;
         using var request = json == null ? UnityWebRequest.Get(url) : UnityWebRequest.Post(url, json, "application/json");
         request.timeout = 10;
         yield return request.SendWebRequest();

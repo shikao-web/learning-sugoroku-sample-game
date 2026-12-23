@@ -3,10 +3,14 @@
 ## 学習すごろくの起動
 
 1. 分析リポジトリの README に従い、API を起動します。
-2. Unity 6000.3.24f1 で `Assets/Scenes/GameScene.unity` を開き、Play を押します。
-3. 新しい名前を入力するか、一覧から名前を選びます。サイコロを振って出題に答えます。
+2. Unity を起動する PowerShell で `$env:SUGOROKU_API_URL = Read-Host 'APIのベースURL'` を実行します。分析サーバーの起動時に表示されるアドレスに `/api/v1` を付けた値を入力します。
+3. 同じ PowerShell から Unity 6000.3.24f1 を起動します。下の例ではリポジトリのルートに移動済みとします。すでにプロジェクトを開いている場合は、その Editor を閉じてから実行します。
 
-API の初期値は `http://127.0.0.1:8000/api/v1` です。別のマシンでサーバーを動かす場合は、GameScene の GameManager の `Api Url` を設定してください。名前が同じ場合は、保存された同じプレイヤーを使用します。
+```powershell
+& "C:\Program Files\Unity\Hub\Editor\6000.3.24f1\Editor\Unity.exe" -projectPath "$($PWD.Path)"
+```
+
+4. `Assets/Scenes/GameScene.unity` を開いて Play を押します。名前を入力するか、保存済みの名前を選んで始めます。同じ名前は同じプレイヤーとして扱います。
 
 盤面は `Assets/Scripts/GenerateFloor.cs`、周回は `MovePlayer.cs`、進行と画面は `GameManager.cs` が担当します。サンプル問題、ヒント、配点は `QuizBank.cs` にまとめています。正解済みのマスに再訪した場合は出題・加点を省略し、サイコロを振った回数には含めます。
 
