@@ -16,6 +16,8 @@
 
 プロジェクトを移すときは `Assets`（.meta を含む）、`Packages`、`ProjectSettings` をまとめて移してください。
 
+画面上部の「音 ON／音 OFF」で効果音を切り替えられます。音素材を追加する場合は、Unityが読み込めるオーディオファイルを `Assets/Resources/GameEffects/` に配置してください。ファイル名は、出目が `dice`、正解が `correct`、不正解が `retry`、ゴールが `finish` です。
+
 ## 1. 環境構築（Windows）
 ※ 前提として、UnityHub最新バージョン、Unity Editer 6000.3.24、Gitがインストールされているものとします。
 1. 適当なディレクトリまたは指定のディレクトリ配下に、新たに`learning-sugoroku-sample/`ディレクトリを作成します。以下の説明では、選んだディレクトリを`@`と表現することとします。

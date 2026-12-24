@@ -3,7 +3,7 @@ using System.Collections;
 using UnityEngine;
 using UnityEngine.Networking;
 
-public class GameManager : MonoBehaviour
+public partial class GameManager : MonoBehaviour
 {
     const string ApiUrlVariable = "SUGOROKU_API_URL";
     const int TurnLimit = 10;
@@ -32,6 +32,7 @@ public class GameManager : MonoBehaviour
 
     void Awake()
     {
+        PrepareEffects();
         dice = FindFirstObjectByType<Dice>();
         mover = FindFirstObjectByType<MovePlayer>();
         japaneseFont = Font.CreateDynamicFontFromOSFont(
@@ -75,6 +76,7 @@ public class GameManager : MonoBehaviour
         Array.Clear(mistakes, 0, mistakes.Length);
         Array.Clear(solved, 0, solved.Length);
         turn = roll = score = 0;
+        ResetFeedback();
         square = 1;
         question = null;
         finished = saved = false;
@@ -98,6 +100,7 @@ public class GameManager : MonoBehaviour
         }
 
         turn++;
+        PlayEffect(diceEffect);
         if (solved[square - 1])
         {
             status = "正解済みのマスです。";
@@ -114,12 +117,14 @@ public class GameManager : MonoBehaviour
     {
         panelScroll = Vector2.zero;
         bool correct = choice == question.Answer;
-        score += QuizBank.Points(difficulty, hints, correct);
+        int points = QuizBank.Points(difficulty, hints, correct);
+        score += points;
+        ShowFeedback(correct, points);
         if (correct)
             solved[square - 1] = true;
         else
             mistakes[square - 1]++;
-        status = correct ? "正解！" : "不正解。次にこのマスに止まるとヒントが出ます。";
+        status = correct ? "" : "不正解。次にこのマスに止まるとヒントが出ます。";
         question = null;
         FinishTurn();
     }
@@ -129,6 +134,7 @@ public class GameManager : MonoBehaviour
         if (turn < TurnLimit)
             return;
         finished = true;
+        finishEffectTime = Time.unscaledTime + 0.4f;
         StartCoroutine(Save());
     }
 
@@ -142,6 +148,7 @@ public class GameManager : MonoBehaviour
 
     void OnGUI()
     {
+        PrepareStyles();
         Font previousFont = GUI.skin.font;
         bool previousLabelWrap = GUI.skin.label.wordWrap;
         bool previousBoxWrap = GUI.skin.box.wordWrap;
@@ -151,14 +158,19 @@ public class GameManager : MonoBehaviour
         GUI.skin.label.wordWrap = true;
         GUI.skin.box.wordWrap = true;
         GUI.skin.button.wordWrap = true;
-        float panelWidth = Mathf.Min(480, Screen.width - 24);
+        float panelWidth = Mathf.Clamp(Screen.width * 0.46f, 380, 540);
+        panelWidth = Mathf.Min(panelWidth, Screen.width - 24);
         questionControlWidth = Mathf.Max(1, panelWidth - 64);
         var panel = new Rect(12, 12, panelWidth, Screen.height - 24);
-        GUILayout.BeginArea(panel, GUI.skin.box);
+        GUILayout.BeginArea(panel, panelStyle);
         panelScroll = GUILayout.BeginScrollView(
             panelScroll, GUILayout.ExpandWidth(true), GUILayout.ExpandHeight(true));
         GUI.enabled = !busy;
-        GUILayout.Label("学習すごろく");
+        GUILayout.BeginHorizontal();
+        GUILayout.Label("学習すごろく", titleStyle);
+        if (GUILayout.Button(soundEnabled ? "音 ON" : "音 OFF", GUILayout.Width(78)))
+            ToggleSound();
+        GUILayout.EndHorizontal();
         if (player == null)
             DrawStart();
         else if (finished)
@@ -180,9 +192,11 @@ public class GameManager : MonoBehaviour
 
     void DrawStart()
     {
+        GUILayout.Space(14);
+        GUILayout.Label("10マスをめぐるクイズの旅", headingStyle);
         GUILayout.Label("新しいプレイヤー名");
         playerName = GUILayout.TextField(playerName, 40);
-        if (GUILayout.Button("この名前で始める") && !string.IsNullOrWhiteSpace(playerName))
+        if (GUILayout.Button("この名前で始める", actionStyle) && !string.IsNullOrWhiteSpace(playerName))
             StartCoroutine(Send("/players", JsonUtility.ToJson(new NameInput { name = playerName }),
                 body => Begin(JsonUtility.FromJson<Player>(body))));
 
@@ -198,24 +212,22 @@ public class GameManager : MonoBehaviour
 
     void DrawTurn()
     {
-        GUILayout.Label($"{player.name}   {turn}/{TurnLimit}回   マス {square}   出目 {roll}");
+        DrawProgress();
+        DrawFeedback();
         if (question == null)
         {
-            if (GUILayout.Button("サイコロを振る"))
+            if (GUILayout.Button("サイコロを振る", actionStyle))
                 Roll();
             return;
         }
-        GUILayout.Label(
-            QuizBank.DifficultyLabel(difficulty) + "  " + question.Text,
-            GUI.skin.box,
-            GUILayout.MinHeight(100),
-            GUILayout.Width(questionControlWidth));
+        GUILayout.Label(QuizBank.DifficultyLabel(difficulty), accentStyle);
+        GUILayout.Label(question.Text, headingStyle, GUILayout.Width(questionControlWidth));
         for (int index = 0; index < hints; index++)
-            GUILayout.Label($"ヒント{index + 1}  {question.Hints[index]}");
+                GUILayout.Label($"ヒント{index + 1}  {question.Hints[index]}", hintStyle);
         for (int index = 0; index < question.Choices.Length; index++)
             if (GUILayout.Button(
-                $"選択肢{index + 1}: " + question.Choices[index],
-                GUILayout.MinHeight(64),
+                $"{index + 1:D2}   " + question.Choices[index],
+                answerStyle,
                 GUILayout.Width(questionControlWidth)))
             {
                 Answer(index);
@@ -225,7 +237,10 @@ public class GameManager : MonoBehaviour
 
     void DrawResult()
     {
-        GUILayout.Label($"今回のスコア  {score}");
+        GUILayout.Space(12);
+        GUILayout.Label("ゴール！", titleStyle);
+        GUILayout.Label($"今回のスコア  {score} 点", headingStyle);
+        DrawFeedback();
         if (!saved)
         {
             if (GUILayout.Button("結果を保存する"))
@@ -239,7 +254,7 @@ public class GameManager : MonoBehaviour
             if (Event.current.type == EventType.Repaint)
                 DrawChart(chart);
         }
-        if (GUILayout.Button("もう一度遊ぶ"))
+        if (GUILayout.Button("もう一度遊ぶ", actionStyle))
             Begin(player);
         if (GUILayout.Button("プレイヤー選択へ"))
         {
