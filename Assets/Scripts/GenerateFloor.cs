@@ -8,9 +8,17 @@ public class GenerateFloor : MonoBehaviour
 
     private void Start()
     {
-        Spiral spiral = new Spiral();
-        string[] floorMap = spiral.Draw(max_floor_size);
-        List<Spiral.FloorNumber> floorNumbers = spiral.GetFloorNumbers();
+        Vector2Int[] loop =
+        {
+            new(0, 0), new(1, 0), new(2, 0), new(3, 0), new(3, -1),
+            new(3, -2), new(2, -2), new(1, -2), new(0, -2), new(0, -1)
+        };
+        var floorNumbers = new List<Spiral.FloorNumber>();
+        for (int index = 0; index < loop.Length; index++)
+        {
+            Vector2Int point = loop[index];
+            floorNumbers.Add(new Spiral.FloorNumber { x = point.x, z = point.y, floor_num = index + 1 });
+        }
 
         foreach (Spiral.FloorNumber floor in floorNumbers)
         {
@@ -22,6 +30,5 @@ public class GenerateFloor : MonoBehaviour
         if (mover != null)
             mover.SetFloorNumbers(floorNumbers);
 
-        Debug.Log($"Floor generated ({floorMap.Length} rows, {floorNumbers.Count} spaces)");
     }
 }
