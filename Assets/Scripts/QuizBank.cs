@@ -76,12 +76,41 @@ public static class QuizBank
         return questions;
     }
 
-    static readonly int[,] Gains = { { 10, 7, 4 }, { 20, 14, 8 }, { 30, 21, 12 } };
-    static readonly int[,] Losses = { { 2, 3, 5 }, { 4, 6, 10 }, { 6, 9, 15 } };
-    static readonly string[] Labels = { "かんたん", "ふつう", "むずかしい" };
+    static readonly int[,] Gains =
+    {
+        { 0, 0, 0 },
+        { 10, 7, 4 },
+        { 10, 7, 4 },
+        { 20, 14, 8 },
+        { 30, 21, 12 },
+        { 30, 21, 12 }
+    };
+    static readonly int[,] Losses =
+    {
+        { 0, 0, 0 },
+        { 2, 3, 5 },
+        { 2, 3, 5 },
+        { 4, 6, 10 },
+        { 6, 9, 15 },
+        { 6, 9, 15 }
+    };
+    static readonly string[] Labels = { "", "かんたん", "かんたん", "ふつう", "むずかしい", "むずかしい" };
 
-    public static int Points(int difficulty, int hints, bool correct) =>
-        correct ? Gains[difficulty, hints] : -Losses[difficulty, hints];
+    static void ValidateDifficulty(int difficulty)
+    {
+        if (difficulty < 1 || difficulty > 5)
+            throw new System.ArgumentOutOfRangeException(nameof(difficulty), difficulty, "難易度は1〜5で指定してください。");
+    }
 
-    public static string DifficultyLabel(int difficulty) => Labels[difficulty];
+    public static int Points(int difficulty, int hints, bool correct)
+    {
+        ValidateDifficulty(difficulty);
+        return correct ? Gains[difficulty, hints] : -Losses[difficulty, hints];
+    }
+
+    public static string DifficultyLabel(int difficulty)
+    {
+        ValidateDifficulty(difficulty);
+        return Labels[difficulty];
+    }
 }
