@@ -1,3 +1,6 @@
+using System.IO;
+using UnityEngine;
+
 public static class QuizBank
 {
     public sealed class Question
@@ -18,26 +21,96 @@ public static class QuizBank
         }
     }
 
-    public static readonly Question[] Questions =
+    [System.Serializable]
+    private sealed class JsonQuestion
     {
-        new("7 + 8 は？", 0, new[] { "14", "15", "16" }, 1, "先に10を作ろう。", "7 + 3 + 5。"),
-        new("6 × 4 は？", 0, new[] { "24", "18", "28" }, 0, "6を4回足す。", "12を2つ足す。"),
-        new("1時間は何分？", 0, new[] { "30分", "100分", "60分" }, 2, "時計の長針が一周する。", "30分を2回。"),
-        new("18 ÷ 3 は？", 0, new[] { "9", "6", "3" }, 1, "18を3等分する。", "3 × 6 = 18。"),
-        new("120の25%は？", 1, new[] { "24", "25", "30" }, 2, "25%は4分の1。", "120 ÷ 4を計算。"),
-        new("縦4cm、横7cmの長方形の面積は？", 1, new[] { "28cm²", "22cm²", "11cm²" }, 0, "縦と横を掛ける。", "7を4回足す。"),
-        new("3/4と同じ値は？", 1, new[] { "0.25", "0.75", "0.34" }, 1, "3を4で割る。", "1/4は0.25。"),
-        new("2³ × 2² は？", 2, new[] { "16", "64", "32" }, 2, "指数を足せる。", "8 × 4を計算。"),
-        new("2x + 5 = 17 の x は？", 2, new[] { "6", "11", "12" }, 0, "両辺から5を引く。", "2x = 12。"),
-        new("1〜6のサイコロで偶数が出る確率は？", 2, new[] { "1/3", "1/2", "2/3" }, 1, "偶数はいくつある？", "2、4、6の3通り。"),
+        public string text;
+        public int difficulty;
+        public string[] choices;
+        public int answer;
+        public string hint1;
+        public string hint2;
+    }
+
+    [System.Serializable]
+    private sealed class JsonQuestionList
+    {
+        public JsonQuestion[] items;
+    }
+
+    public static readonly Question[] Questions = LoadQuestions();
+
+    private static Question[] LoadQuestions()
+    {
+        string path = Path.Combine(Application.dataPath, "data", "questions.json");
+        if (!File.Exists(path))
+        {
+            throw new FileNotFoundException("questions.json が見つかりません。", path);
+        }
+
+        string json = File.ReadAllText(path);
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            throw new InvalidDataException("questions.json が空です。");
+        }
+
+        var list = JsonUtility.FromJson<JsonQuestionList>("{\"items\":" + json + "}");
+        if (list == null || list.items == null || list.items.Length == 0)
+        {
+            throw new InvalidDataException("questions.json に問題が含まれていません。");
+        }
+
+        var questions = new Question[list.items.Length];
+        for (int i = 0; i < list.items.Length; i++)
+        {
+            var item = list.items[i];
+            questions[i] = new Question(
+                item.text,
+                item.difficulty,
+                item.choices,
+                item.answer,
+                item.hint1,
+                item.hint2);
+        }
+
+        return questions;
+    }
+
+    static readonly int[,] Gains =
+    {
+        { 0, 0, 0 },
+        { 10, 7, 4 },
+        { 10, 7, 4 },
+        { 20, 14, 8 },
+        { 30, 21, 12 },
+        { 30, 21, 12 }
     };
+    static readonly int[,] Losses =
+    {
+        { 0, 0, 0 },
+        { 2, 3, 5 },
+        { 2, 3, 5 },
+        { 4, 6, 10 },
+        { 6, 9, 15 },
+        { 6, 9, 15 }
+    };
+    static readonly string[] Labels = { "", "かんたん", "かんたん", "ふつう", "むずかしい", "むずかしい" };
 
-    static readonly int[,] Gains = { { 10, 7, 4 }, { 20, 14, 8 }, { 30, 21, 12 } };
-    static readonly int[,] Losses = { { 2, 3, 5 }, { 4, 6, 10 }, { 6, 9, 15 } };
-    static readonly string[] Labels = { "かんたん", "ふつう", "むずかしい" };
+    static void ValidateDifficulty(int difficulty)
+    {
+        if (difficulty < 1 || difficulty > 5)
+            throw new System.ArgumentOutOfRangeException(nameof(difficulty), difficulty, "難易度は1〜5で指定してください。");
+    }
 
-    public static int Points(int difficulty, int hints, bool correct) =>
-        correct ? Gains[difficulty, hints] : -Losses[difficulty, hints];
+    public static int Points(int difficulty, int hints, bool correct)
+    {
+        ValidateDifficulty(difficulty);
+        return correct ? Gains[difficulty, hints] : -Losses[difficulty, hints];
+    }
 
-    public static string DifficultyLabel(int difficulty) => Labels[difficulty];
+    public static string DifficultyLabel(int difficulty)
+    {
+        ValidateDifficulty(difficulty);
+        return Labels[difficulty];
+    }
 }
