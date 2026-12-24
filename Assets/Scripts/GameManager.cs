@@ -19,6 +19,8 @@ public class GameManager : MonoBehaviour
     Player[] players = Array.Empty<Player>();
     Result[] results = Array.Empty<Result>();
     Vector2 playerScroll;
+    Vector2 panelScroll;
+    float questionControlWidth;
     Font japaneseFont;
 
     [Serializable] class Player { public int id; public string name; }
@@ -67,6 +69,7 @@ public class GameManager : MonoBehaviour
 
     void Begin(Player selected)
     {
+        panelScroll = Vector2.zero;
         player = selected;
         sessionId = Guid.NewGuid().ToString("N");
         Array.Clear(mistakes, 0, mistakes.Length);
@@ -83,6 +86,7 @@ public class GameManager : MonoBehaviour
 
     void Roll()
     {
+        panelScroll = Vector2.zero;
         roll = dice.RollDice();
         if (roll < 1)
             return;
@@ -108,6 +112,7 @@ public class GameManager : MonoBehaviour
 
     void Answer(int choice)
     {
+        panelScroll = Vector2.zero;
         bool correct = choice == question.Answer;
         score += QuizBank.Points(difficulty, hints, correct);
         if (correct)
@@ -138,10 +143,20 @@ public class GameManager : MonoBehaviour
     void OnGUI()
     {
         Font previousFont = GUI.skin.font;
+        bool previousLabelWrap = GUI.skin.label.wordWrap;
+        bool previousBoxWrap = GUI.skin.box.wordWrap;
+        bool previousButtonWrap = GUI.skin.button.wordWrap;
         if (japaneseFont != null)
             GUI.skin.font = japaneseFont;
-        var panel = new Rect(12, 12, Mathf.Min(480, Screen.width - 24), Screen.height - 24);
+        GUI.skin.label.wordWrap = true;
+        GUI.skin.box.wordWrap = true;
+        GUI.skin.button.wordWrap = true;
+        float panelWidth = Mathf.Min(480, Screen.width - 24);
+        questionControlWidth = Mathf.Max(1, panelWidth - 64);
+        var panel = new Rect(12, 12, panelWidth, Screen.height - 24);
         GUILayout.BeginArea(panel, GUI.skin.box);
+        panelScroll = GUILayout.BeginScrollView(
+            panelScroll, GUILayout.ExpandWidth(true), GUILayout.ExpandHeight(true));
         GUI.enabled = !busy;
         GUILayout.Label("学習すごろく");
         if (player == null)
@@ -155,7 +170,11 @@ public class GameManager : MonoBehaviour
         else if (status.Length > 0)
             GUILayout.Label(status);
         GUI.enabled = true;
+        GUILayout.EndScrollView();
         GUILayout.EndArea();
+        GUI.skin.label.wordWrap = previousLabelWrap;
+        GUI.skin.box.wordWrap = previousBoxWrap;
+        GUI.skin.button.wordWrap = previousButtonWrap;
         GUI.skin.font = previousFont;
     }
 
@@ -186,11 +205,18 @@ public class GameManager : MonoBehaviour
                 Roll();
             return;
         }
-        GUILayout.Label(QuizBank.DifficultyLabel(difficulty) + "  " + question.Text);
+        GUILayout.Label(
+            QuizBank.DifficultyLabel(difficulty) + "  " + question.Text,
+            GUI.skin.box,
+            GUILayout.MinHeight(100),
+            GUILayout.Width(questionControlWidth));
         for (int index = 0; index < hints; index++)
             GUILayout.Label($"ヒント{index + 1}  {question.Hints[index]}");
         for (int index = 0; index < question.Choices.Length; index++)
-            if (GUILayout.Button(question.Choices[index]))
+            if (GUILayout.Button(
+                $"選択肢{index + 1}: " + question.Choices[index],
+                GUILayout.MinHeight(64),
+                GUILayout.Width(questionControlWidth)))
             {
                 Answer(index);
                 break;
