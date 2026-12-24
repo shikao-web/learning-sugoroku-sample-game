@@ -11,9 +11,10 @@ public partial class GameManager : MonoBehaviour
     readonly bool[] solved = new bool[10];
     Dice dice;
     MovePlayer mover;
+    TownBoardBuilder townBoard;
     QuizBank.Question question;
     int turn, square, roll, score, difficulty, hints;
-    bool busy, saved, finished;
+    bool busy, animating, saved, finished, offlineMode;
     string playerName = "", status = "", sessionId;
     Player player;
     Player[] players = Array.Empty<Player>();
@@ -39,7 +40,30 @@ public partial class GameManager : MonoBehaviour
             new[] { "Yu Gothic UI", "Meiryo", "Hiragino Sans", "Noto Sans CJK JP" }, 16);
     }
 
-    void Start() => StartCoroutine(RefreshPlayers());
+    void Start()
+    {
+        if (dice != null)
+            dice.OnDiceClicked += HandleDiceClick;
+
+        Camera mainCam = Camera.main;
+        if (mainCam != null)
+        {
+            SugorokuCamera camCtrl = mainCam.GetComponent<SugorokuCamera>();
+            if (camCtrl == null)
+                camCtrl = mainCam.gameObject.AddComponent<SugorokuCamera>();
+            camCtrl.Initialize(mover, dice);
+        }
+
+        StartCoroutine(RefreshPlayers());
+    }
+
+    void HandleDiceClick()
+    {
+        if (CanRollNow())
+            Roll();
+    }
+
+    bool CanRollNow() => player != null && !finished && !busy && !animating && question == null;
 
     IEnumerator Send(string path, string json, Action<string> success)
     {
@@ -68,10 +92,14 @@ public partial class GameManager : MonoBehaviour
     IEnumerator RefreshPlayers() => Send("/players", null, body =>
         players = JsonUtility.FromJson<PlayerList>(body).players);
 
-    void Begin(Player selected)
+    void Begin(Player selected, bool isOffline = false)
     {
+        if (townBoard == null)
+            townBoard = FindFirstObjectByType<TownBoardBuilder>();
+
         panelScroll = Vector2.zero;
         player = selected;
+        offlineMode = isOffline;
         sessionId = Guid.NewGuid().ToString("N");
         Array.Clear(mistakes, 0, mistakes.Length);
         Array.Clear(solved, 0, solved.Length);
@@ -79,38 +107,60 @@ public partial class GameManager : MonoBehaviour
         ResetFeedback();
         square = 1;
         question = null;
-        finished = saved = false;
+        animating = finished = saved = false;
         results = Array.Empty<Result>();
-        status = "";
-        mover.ResetPosition();
-        dice.HideDice();
+        status = isOffline ? "オフライン練習モードでプレイ中（スコアはDBに保存されません）" : "";
+        if (townBoard != null)
+            townBoard.ResetSolvedMarkers();
+        if (mover != null)
+            mover.ResetPosition();
+        if (dice != null)
+            dice.ShowReadyToRoll();
     }
 
     void Roll()
     {
-        panelScroll = Vector2.zero;
-        roll = dice.RollDice();
-        if (roll < 1)
+        if (!CanRollNow() || dice == null || mover == null)
             return;
-        square = mover.MovePlayerMethod(roll);
-        if (square == 0)
-        {
-            status = "盤面またはコマの設定を確認してください。";
-            return;
-        }
 
-        turn++;
+        if (townBoard == null)
+            townBoard = FindFirstObjectByType<TownBoardBuilder>();
+
+        panelScroll = Vector2.zero;
+        animating = true;
+        status = "サイコロを振っています…";
         PlayEffect(diceEffect);
-        if (solved[square - 1])
+
+        dice.RollDiceAnimated(rolled =>
         {
-            status = "正解済みのマスです。";
-            FinishTurn();
-            return;
-        }
-        question = QuizBank.Questions[square - 1];
-        difficulty = question.Difficulty;
-        hints = Mathf.Min(mistakes[square - 1], 2);
-        status = "";
+            roll = rolled;
+            status = $"出目 {roll}！ コマが移動中…";
+            mover.MovePlayerAnimated(roll, () => PlayEffect(stepEffect), landedSquare =>
+            {
+                animating = false;
+                square = landedSquare;
+                if (square == 0)
+                {
+                    status = "盤面またはコマの設定を確認してください。";
+                    return;
+                }
+
+                turn++;
+                if (solved[square - 1])
+                {
+                    status = $"{TownBoardBuilder.GetLandmarkName(square)} は正解済みのマスです！";
+                    FinishTurn();
+                    if (!finished)
+                        dice.ShowReadyToRoll();
+                    return;
+                }
+
+                question = QuizBank.Questions[square - 1];
+                difficulty = question.Difficulty;
+                hints = Mathf.Min(mistakes[square - 1], 2);
+                status = "";
+            });
+        });
     }
 
     void Answer(int choice)
@@ -120,13 +170,34 @@ public partial class GameManager : MonoBehaviour
         int points = QuizBank.Points(difficulty, hints, correct);
         score += points;
         ShowFeedback(correct, points);
+
+        if (townBoard == null)
+            townBoard = FindFirstObjectByType<TownBoardBuilder>();
+
         if (correct)
+        {
             solved[square - 1] = true;
+            if (townBoard != null)
+            {
+                townBoard.MarkSolved(square, true);
+                if (mover != null)
+                    townBoard.SpawnCelebrationBurst(mover.CurrentWorldPosition);
+            }
+            if (mover != null)
+                mover.PlayCelebrateAnimation();
+        }
         else
+        {
             mistakes[square - 1]++;
-        status = correct ? "" : "不正解。次にこのマスに止まるとヒントが出ます。";
+            if (mover != null)
+                mover.PlayOopsAnimation();
+        }
+
+        status = correct ? "" : "おしい！次にこのマスに止まるとヒントが増えます。";
         question = null;
         FinishTurn();
+        if (!finished && dice != null)
+            dice.ShowReadyToRoll();
     }
 
     void FinishTurn()
@@ -134,8 +205,13 @@ public partial class GameManager : MonoBehaviour
         if (turn < TurnLimit)
             return;
         finished = true;
-        finishEffectTime = Time.unscaledTime + 0.4f;
-        StartCoroutine(Save());
+        if (dice != null)
+            dice.HideDice();
+        finishEffectTime = Time.unscaledTime + 0.45f;
+        if (offlineMode)
+            saved = true;
+        else
+            StartCoroutine(Save());
     }
 
     IEnumerator Save() => Send("/players/" + player.id + "/scores",
@@ -158,32 +234,39 @@ public partial class GameManager : MonoBehaviour
         GUI.skin.label.wordWrap = true;
         GUI.skin.box.wordWrap = true;
         GUI.skin.button.wordWrap = true;
-        float panelWidth = Mathf.Clamp(Screen.width * 0.46f, 380, 540);
+
+        float panelWidth = Mathf.Clamp(Screen.width * 0.40f, 360, 480);
         panelWidth = Mathf.Min(panelWidth, Screen.width - 24);
         questionControlWidth = Mathf.Max(1, panelWidth - 64);
-        var panel = new Rect(12, 12, panelWidth, Screen.height - 24);
+        var panel = new Rect(14, 14, panelWidth, Screen.height - 28);
+
         GUILayout.BeginArea(panel, panelStyle);
         panelScroll = GUILayout.BeginScrollView(
             panelScroll, GUILayout.ExpandWidth(true), GUILayout.ExpandHeight(true));
-        GUI.enabled = !busy;
+        GUI.enabled = !busy && !animating;
+
         GUILayout.BeginHorizontal();
-        GUILayout.Label("学習すごろく", titleStyle);
-        if (GUILayout.Button(soundEnabled ? "音 ON" : "音 OFF", GUILayout.Width(78)))
+        GUILayout.Label("まちの防災すごろく", titleStyle);
+        if (GUILayout.Button(soundEnabled ? "音 ON" : "音 OFF", soundButtonStyle, GUILayout.Width(82)))
             ToggleSound();
         GUILayout.EndHorizontal();
+
         if (player == null)
             DrawStart();
         else if (finished)
             DrawResult();
         else
             DrawTurn();
+
         if (busy)
-            GUILayout.Label("通信中…");
+            GUILayout.Label("通信中…", subtleStyle);
         else if (status.Length > 0)
-            GUILayout.Label(status);
+            GUILayout.Label(status, subtleStyle);
+
         GUI.enabled = true;
         GUILayout.EndScrollView();
         GUILayout.EndArea();
+
         GUI.skin.label.wordWrap = previousLabelWrap;
         GUI.skin.box.wordWrap = previousBoxWrap;
         GUI.skin.button.wordWrap = previousButtonWrap;
@@ -192,21 +275,29 @@ public partial class GameManager : MonoBehaviour
 
     void DrawStart()
     {
-        GUILayout.Space(14);
-        GUILayout.Label("10マスをめぐるクイズの旅", headingStyle);
-        GUILayout.Label("新しいプレイヤー名");
+        GUILayout.Space(12);
+        GUILayout.Label("10の街をめぐる防災クイズの旅", headingStyle);
+        GUILayout.Space(6);
+        GUILayout.Label("新しいプレイヤー名", accentStyle);
         playerName = GUILayout.TextField(playerName, 40);
-        if (GUILayout.Button("この名前で始める", actionStyle) && !string.IsNullOrWhiteSpace(playerName))
+        GUILayout.Space(4);
+        if (GUILayout.Button("この名前でスタート！", actionStyle) && !string.IsNullOrWhiteSpace(playerName))
             StartCoroutine(Send("/players", JsonUtility.ToJson(new NameInput { name = playerName }),
                 body => Begin(JsonUtility.FromJson<Player>(body))));
+        if (GUILayout.Button("オフラインで今すぐ始める（APIなし）", secondaryStyle))
+        {
+            string localName = string.IsNullOrWhiteSpace(playerName) ? "ゲスト" : playerName.Trim();
+            Begin(new Player { id = 0, name = localName }, true);
+        }
 
-        GUILayout.Label("保存済みのプレイヤー");
+        GUILayout.Space(10);
+        GUILayout.Label("保存済みのプレイヤー", accentStyle);
         playerScroll = GUILayout.BeginScrollView(playerScroll, GUILayout.MaxHeight(170));
         foreach (Player existing in players)
-            if (GUILayout.Button(existing.name))
+            if (GUILayout.Button(existing.name, answerStyle))
                 Begin(existing);
         GUILayout.EndScrollView();
-        if (GUILayout.Button("一覧を更新"))
+        if (GUILayout.Button("一覧を更新", secondaryStyle))
             StartCoroutine(RefreshPlayers());
     }
 
@@ -216,14 +307,18 @@ public partial class GameManager : MonoBehaviour
         DrawFeedback();
         if (question == null)
         {
-            if (GUILayout.Button("サイコロを振る", actionStyle))
+            GUILayout.Space(8);
+            if (GUILayout.Button(animating ? "移動中…" : "サイコロを振る！", actionStyle))
                 Roll();
+            GUILayout.Label("※ 画面の3Dサイコロをクリック or Spaceキーでも振れます", subtleStyle);
             return;
         }
-        GUILayout.Label(QuizBank.DifficultyLabel(difficulty), accentStyle);
+        GUILayout.Space(6);
+        GUILayout.Label($"【{QuizBank.DifficultyLabel(difficulty)}】 {TownBoardBuilder.GetLandmarkName(square)}の防災クイズ", accentStyle);
         GUILayout.Label(question.Text, headingStyle, GUILayout.Width(questionControlWidth));
         for (int index = 0; index < hints; index++)
-                GUILayout.Label($"ヒント{index + 1}  {question.Hints[index]}", hintStyle);
+            GUILayout.Label($"ヒント{index + 1}：{question.Hints[index]}", hintStyle);
+        GUILayout.Space(4);
         for (int index = 0; index < question.Choices.Length; index++)
             if (GUILayout.Button(
                 $"{index + 1:D2}   " + question.Choices[index],
@@ -238,25 +333,27 @@ public partial class GameManager : MonoBehaviour
     void DrawResult()
     {
         GUILayout.Space(12);
-        GUILayout.Label("ゴール！", titleStyle);
-        GUILayout.Label($"今回のスコア  {score} 点", headingStyle);
+        GUILayout.Label("ゴール！ おつかれさま！", titleStyle);
+        GUILayout.Label($"今回のスコア：{score} 点", scoreStyle);
         DrawFeedback();
         if (!saved)
         {
-            if (GUILayout.Button("結果を保存する"))
+            if (GUILayout.Button("結果を保存する", actionStyle))
                 StartCoroutine(Save());
             return;
         }
         if (results.Length >= 2)
         {
-            GUILayout.Label($"スコア推移  1回目 → {results.Length}回目");
-            Rect chart = GUILayoutUtility.GetRect(100, 120, GUILayout.ExpandWidth(true));
+            GUILayout.Space(6);
+            GUILayout.Label($"スコア推移（1回目 → {results.Length}回目）", accentStyle);
+            Rect chart = GUILayoutUtility.GetRect(100, 128, GUILayout.ExpandWidth(true));
             if (Event.current.type == EventType.Repaint)
                 DrawChart(chart);
         }
+        GUILayout.Space(8);
         if (GUILayout.Button("もう一度遊ぶ", actionStyle))
-            Begin(player);
-        if (GUILayout.Button("プレイヤー選択へ"))
+            Begin(player, offlineMode);
+        if (GUILayout.Button("プレイヤー選択へ", secondaryStyle))
         {
             player = null;
             StartCoroutine(RefreshPlayers());
@@ -272,24 +369,24 @@ public partial class GameManager : MonoBehaviour
             max = Mathf.Max(max, result.score);
         }
         GUI.Box(chart, "");
-        GUI.Label(new Rect(chart.x + 4, chart.y, 42, 20), max.ToString());
-        GUI.Label(new Rect(chart.x + 4, chart.yMax - 20, 42, 20), min.ToString());
+        GUI.Label(new Rect(chart.x + 6, chart.y + 2, 44, 20), max.ToString(), subtleStyle);
+        GUI.Label(new Rect(chart.x + 6, chart.yMax - 22, 44, 20), min.ToString(), subtleStyle);
         Vector2 previous = default;
         var originalMatrix = GUI.matrix;
         var originalColor = GUI.color;
-        GUI.color = new Color(.2f, .85f, .75f);
+        GUI.color = Mint;
         for (int index = 0; index < results.Length; index++)
         {
-            var point = new Vector2(Mathf.Lerp(chart.x + 48, chart.xMax - 8, (float)index / (results.Length - 1)),
-                Mathf.Lerp(chart.yMax - 12, chart.y + 12, Mathf.InverseLerp(min, max, results[index].score)));
+            var point = new Vector2(Mathf.Lerp(chart.x + 48, chart.xMax - 10, (float)index / (results.Length - 1)),
+                Mathf.Lerp(chart.yMax - 14, chart.y + 14, Mathf.InverseLerp(min, max, results[index].score)));
             if (index > 0)
             {
                 Vector2 vector = point - previous;
                 GUIUtility.RotateAroundPivot(Mathf.Atan2(vector.y, vector.x) * Mathf.Rad2Deg, previous);
-                GUI.DrawTexture(new Rect(previous.x, previous.y, vector.magnitude, 2), Texture2D.whiteTexture);
+                GUI.DrawTexture(new Rect(previous.x, previous.y, vector.magnitude, 2.5f), Texture2D.whiteTexture);
                 GUI.matrix = originalMatrix;
             }
-            GUI.DrawTexture(new Rect(point.x - 2, point.y - 2, 4, 4), Texture2D.whiteTexture);
+            GUI.DrawTexture(new Rect(point.x - 3, point.y - 3, 6, 6), Texture2D.whiteTexture);
             previous = point;
         }
         GUI.color = originalColor;
